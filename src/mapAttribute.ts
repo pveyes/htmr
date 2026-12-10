@@ -31,7 +31,7 @@ export default function mapAttribute(
       // Allow preserving non-standard attribute, e.g: `ng-if`
       const preserved = preserveAttributes.filter((at) => {
         if (at instanceof RegExp) {
-          return at.test(attr);
+          return (at.global || at.sticky ? new RegExp(at) : at).test(attr);
         }
 
         return at === attr;
