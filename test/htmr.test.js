@@ -223,6 +223,21 @@ describe('options', () => {
   });
 
   describe('preserveAttributes', () => {
+    test.each(['g', 'y'])(
+      'matches every attribute with the %s flag',
+      (flag) => {
+        const input = '<div tv-one="1" tv-two="2"></div>';
+        const pattern = new RegExp('^tv-', flag);
+        pattern.lastIndex = 1;
+
+        for (const convert of [htmrServer, htmrBrowser]) {
+          const element = convert(input, { preserveAttributes: [pattern] });
+          expect(element.props).toMatchObject({ 'tv-one': '1', 'tv-two': '2' });
+          expect(pattern.lastIndex).toBe(1);
+        }
+      }
+    );
+
     test('allow preserve some attributes', () => {
       testRender(
         html`
