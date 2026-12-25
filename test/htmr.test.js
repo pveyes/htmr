@@ -152,9 +152,7 @@ describe('attributes', () => {
     ].forEach(([fixture, attr]) => {
       expect(htmrServer(fixture).props[attr]).toBe(true);
       expect(htmrBrowser(fixture).props[attr]).toBe(true);
-      expect(renderToStaticMarkup(htmrServer(fixture))).toContain(
-        `${attr}=""`
-      );
+      expect(renderToStaticMarkup(htmrServer(fixture))).toContain(`${attr}=""`);
     });
   });
 
@@ -307,6 +305,19 @@ describe('options', () => {
       `;
 
       testRender(html, { dangerouslySetChildren: ['pre'] });
+    });
+
+    test.each([
+      '<code><b>x</b></code>',
+      '<code>a <b class="k">b</b> &lt;c&gt; &amp;amp;<br>d</code>',
+      '<code><a href="/?a=1&amp;b=2" title="&quot;x&quot;">x</a></code>',
+      '<code>a&nbsp;b<!-- c --></code>',
+      '<code><script>if (a < b && c) {}</script></code>',
+      '<code><img src="a.png" alt=""></code>',
+    ])('keep nested elements of required tags: %s', (html) => {
+      const options = { dangerouslySetChildren: ['code'] };
+      expect(renderToStaticMarkup(htmrServer(html, options))).toBe(html);
+      expect(renderToStaticMarkup(htmrBrowser(html, options))).toBe(html);
     });
 
     test('no dangerously render script tag', () => {
