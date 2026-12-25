@@ -1,7 +1,7 @@
 import React, { ReactNode } from 'react';
 import { parseDocument } from 'htmlparser2';
 import { Node } from 'domhandler';
-import { encode, decode } from 'html-entities';
+import { decode } from 'html-entities';
 import mapAttribute from './mapAttribute';
 import { HtmrOptions, HTMLTags } from './types';
 
@@ -38,6 +38,22 @@ type TextNode = {
   parent?: HTMLNode;
 };
 
+const VOID_ELEMENTS = [
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'source',
+  'track',
+  'wbr',
+];
+
 const TABLE_ELEMENTS = ['table', 'tbody', 'thead', 'tfoot', 'tr'];
 
 function toReactNode(
@@ -73,13 +89,7 @@ function toReactNode(
       if (dangerouslySetChildren.indexOf(name) > -1) {
         // Tag can have empty children
         if (node.children.length > 0) {
-          const childNode: TextNode = node.children[0] as any;
-          const html =
-            name === 'style' || name === 'script'
-              ? // preserve encoding on style & script tag
-                childNode.data.trim()
-              : encode(childNode.data.trim());
-          props.dangerouslySetInnerHTML = { __html: html };
+          props.dangerouslySetInnerHTML = { __html: getInnerHTML(node).trim() };
         }
 
         return customElement
@@ -121,6 +131,49 @@ function toReactNode(
       return defaultTransform ? defaultTransform(str) : str;
     }
   }
+}
+
+// same output as `innerHTML` in browser
+// https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
+function getInnerHTML(node: HTMLNode): string {
+  return node.children
+    .map((childNode) => {
+      switch (childNode.type) {
+        case 'script':
+        case 'style':
+        case 'tag': {
+          const child: HTMLNode = childNode as any;
+          const attributes = Object.keys(child.attribs)
+            .map(
+              (attr) => ` ${attr}="${escapeHTML(child.attribs[attr], true)}"`
+            )
+            .join('');
+          const openTag = `<${child.name}${attributes}>`;
+          return VOID_ELEMENTS.indexOf(child.name) > -1
+            ? openTag
+            : `${openTag}${getInnerHTML(child)}</${child.name}>`;
+        }
+        case 'text': {
+          const { data }: TextNode = childNode as any;
+          // preserve encoding on style & script tag
+          return node.name === 'style' || node.name === 'script'
+            ? data
+            : escapeHTML(data);
+        }
+        case 'comment':
+          return `<!--${(childNode as any).data}-->`;
+        default:
+          return '';
+      }
+    })
+    .join('');
+}
+
+function escapeHTML(str: string, isAttribute?: boolean) {
+  str = str.replace(/&/g, '&amp;').replace(/\u00a0/g, '&nbsp;');
+  return isAttribute
+    ? str.replace(/"/g, '&quot;')
+    : str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function getPropInfo(_originalTag: HTMLTags, attributeName: string) {
